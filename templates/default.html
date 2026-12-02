@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page.title }} | {{ site.name }}</title>
+  {% if site.description %}<meta name="description" content="{{ site.description }}">{% endif %}
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #222; line-height: 1.6; }
+    header { background: #1f3a5f; color: #fff; padding: 1rem 2rem; }
+    header h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
+    nav a { color: #cfe0f5; margin-right: 1rem; text-decoration: none; }
+    nav a.active { color: #fff; font-weight: bold; text-decoration: underline; }
+    main { max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    footer { text-align: center; color: #777; font-size: .85rem; padding: 2rem 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ site.name }}</h1>
+    <nav>
+      {% for item in pages %}
+      <a href="{{ item.filename }}"{% if item.slug == page.slug %} class="active"{% endif %}>{{ item.title }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main>
+    <h2>{{ page.title }}</h2>
+    {{ page.content_html }}
+  </main>
+  <footer>Generado con CMS Builder API · {{ generated_at }}</footer>
+</body>
+</html>
