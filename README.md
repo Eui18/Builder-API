@@ -1,57 +1,236 @@
-# CMS Builder API (`Builder-API`)
+# CMS Builder API
 
-Servicio encargado de compilar sitios web estáticos HTML mediante plantillas Jinja2, servir su vista previa controlada, inyectar el script de seguimiento de **Metrics API** y ejecutar el despliegue hacia destinos externos configurados.
+Servicio encargado de generar vistas previas y construir los archivos HTML de la landing page y el blog administrados por CMS Core.
+
+Builder API recibe el contenido desde CMS Core, lo procesa mediante plantillas HTML y permite publicar los archivos en el repositorio configurado de GitHub.
+
+Forma parte de una arquitectura modular compuesta por tres APIs independientes.
 
 ## Tecnologías
 
-- Python 3.11+ / FastAPI / Uvicorn
-- SQLAlchemy 2.0 + PostgreSQL (`psycopg2-binary`)
-- Jinja2 (`SandboxedEnvironment`) + Pydantic v2 + `httpx`
-- Pruebas: `pytest`
+- Python 3.11+
+- FastAPI
+- Uvicorn
+- SQLAlchemy
+- PostgreSQL
+- Jinja2
+- Pydantic
+- HTTPX
+- python-dotenv
+
+## Responsabilidades
+
+### Generación de landing
+- Recibir las secciones administradas desde CMS Core.
+- Procesar el contenido mediante plantillas HTML.
+- Generar una vista previa.
+- Construir el archivo HTML para publicación.
+
+### Generación de blog
+- Recibir las publicaciones administradas desde CMS Core.
+- Procesar las entradas mediante plantillas HTML.
+- Generar una vista previa.
+- Construir el archivo HTML del blog.
+
+### Publicación
+- Guardar los archivos generados localmente.
+- Actualizar los archivos correspondientes en el repositorio GitHub configurado.
+- Registrar el historial de compilaciones y publicaciones.
+- Reportar errores cuando no sea posible completar una publicación.
+
+### Integración con Metrics API
+Builder puede insertar un script de seguimiento en los archivos HTML publicados para enviar eventos de navegación a Metrics API.
+
+## Arquitectura
+
+El servicio mantiene una separación de responsabilidades:
+
+| Componente | Responsabilidad |
+|---|---|
+| Controllers | Exponen los endpoints de generación y publicación. |
+| Services | Coordinan la compilación y publicación. |
+| HTML Generator | Procesa las plantillas y genera el HTML. |
+| Deploy Service | Actualiza los archivos del repositorio GitHub. |
+| Models | Definen los registros de compilación. |
+| Schemas | Validan las solicitudes y respuestas. |
 
 ## Estructura del proyecto
 
-- `app/main.py`: inicialización FastAPI, creación de `OUTPUT_DIR` y tablas.
-- `app/config.py`: configuración desde `.env`.
-- `app/dependencies.py`: validación de `X-API-Key` e inyección de `SiteService`.
-- `app/models/site.py`: modelo `Site` (`SiteStatus`, `DeploymentStatus`).
-- `app/schemas/site.py`: esquemas `SiteCreate`, `SiteResponse` (incluye `preview_url`), `SiteStatusResponse`, `DeployRequest`, `DeployResponse`.
-- `app/services/html_generator.py`: compilación Jinja2, conversión segura de texto a HTML, inyección de beacon hacia Metrics API y lectura segura de vista previa.
-- `app/services/deploy_service.py`: despliegue a GitHub Pages (GitHub Contents API) o servidor externo.
-- `app/services/site_service.py` y `app/controllers/site_controller.py`.
-- `templates/default.html`: plantilla HTML por defecto.
-- `tests/test_builder_api.py`.
+```text
+Builder-API/
+├── app/
+│   ├── controllers/
+│   │   └── site_controller.py
+│   ├── services/
+│   │   ├── html_generator.py
+│   │   ├── site_service.py
+│   │   └── deploy_service.py
+│   ├── models/
+│   ├── schemas/
+│   ├── config.py
+│   ├── dependencies.py
+│   ├── database.py
+│   ├── exceptions.py
+│   └── main.py
+├── templates/
+├── tests/
+├── requirements.txt
+├── .env.example
+└── README.md
+```
 
-## Instalación y ejecución local (puerto `8001`)
+## Instalación y ejecución
+
+### Requisitos
+- Python 3.11 o superior.
+- PostgreSQL.
+- Credenciales de servicio para la comunicación con CMS Core.
+- Token de GitHub para habilitar la publicación remota.
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/Eui18/Builder-API.git
+cd Builder-API
+```
+
+### 2. Crear entorno virtual
 
 ```bash
 python -m venv .venv
+```
+
+Windows:
+
+```powershell
 .venv\Scripts\activate
+```
+
+Linux/macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Instalar dependencias
+
+```bash
 pip install -r requirements.txt
+```
+
+### 4. Configurar variables de entorno
+
+Crear `.env` a partir de `.env.example`:
+
+```bash
 copy .env.example .env
+```
+
+Configurar:
+
+```env
+DATABASE_URL=postgresql+psycopg2://usuario:contrasena@localhost:5432/builder_db
+
+OUTPUT_DIR=output
+
+API_KEY=tu_builder_api_key
+
+METRICS_INGEST_URL=http://localhost:8002/api/v1/events
+
+GITHUB_TOKEN=tu_github_token
+GITHUB_REPO=Eui18/landing-Vio
+GITHUB_BRANCH=main
+```
+
+`METRICS_INGEST_URL` permite configurar el destino de los eventos de navegación.
+
+`GITHUB_TOKEN`, `GITHUB_REPO` y `GITHUB_BRANCH` permiten configurar la publicación remota.
+
+No subir el archivo `.env` ni compartir tokens privados.
+
+### 5. Ejecutar la API
+
+```bash
 uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
-## Variables de entorno (`.env.example`)
+## Endpoints
 
-- `DATABASE_URL`: `postgresql+psycopg2://postgres:postgres@localhost:5432/builder_db`
-- `OUTPUT_DIR`: carpeta local de salida (por defecto `output`).
-- `API_KEY`: credencial obligatoria en header `X-API-Key`.
-- `METRICS_INGEST_URL`: URL pública de ingesta de Metrics (ej. `http://localhost:8002/api/v1/events`). Si está definida, se inyecta automáticamente en cada HTML generado.
-- `GITHUB_TOKEN`, `GITHUB_REPO`, `GITHUB_PAGES_BRANCH`: credenciales para despliegue real en GitHub Pages (`target=github_pages`).
-- `EXTERNAL_DEPLOY_URL`, `EXTERNAL_DEPLOY_TOKEN`: endpoint y token Bearer para despliegue en servidor externo (`target=external_server`).
+Todos los endpoints de compilación requieren autenticación mediante el encabezado `X-API-Key`.
 
-## Endpoints (`/api/v1/sites`, protegidos con `X-API-Key`)
+### Landing
 
-- `POST /api/v1/sites`: genera un sitio estático (`status`: `completed` | `failed`).
-- `GET /api/v1/sites`: lista sitios con paginación `skip`/`limit` y filtro `status`.
-- `GET /api/v1/sites/{site_id}` y `/status`: detalle y estado de generación/despliegue.
-- `GET /api/v1/sites/{site_id}/preview` y `/preview/{filename}`: vista previa HTML segura (valida estado `completed`, lista `site.files` y previene *path traversal*).
-- `POST /api/v1/sites/{site_id}/deploy`: ejecuta publicación externa real; si faltan credenciales en `.env`, responde `424` sin simular éxito.
-- `GET /health`: estado del servicio (público).
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/api/v1/build/landing/preview` | Generar vista previa de la landing. |
+| POST | `/api/v1/build/landing/publish` | Generar y publicar la landing. |
+
+### Blog
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/api/v1/build/blog/preview` | Generar vista previa del blog. |
+| POST | `/api/v1/build/blog/publish` | Generar y publicar el blog. |
+
+### Historial y estado
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/v1/build/history` | Consultar historial de compilaciones. |
+| GET | `/health` | Comprobar disponibilidad del servicio. |
+
+## Flujo de integración
+
+1. El usuario realiza cambios desde el panel CMS.
+2. CMS Core valida y almacena el contenido.
+3. CMS Core envía los datos a Builder API.
+4. Builder API procesa las plantillas HTML.
+5. El servicio puede generar una vista previa.
+6. Cuando se solicita publicar, Builder genera los archivos y ejecuta el despliegue configurado.
+7. Los archivos actualizados quedan disponibles en el destino de publicación.
+
+## Integración con Metrics API
+
+Cuando se configura `METRICS_INGEST_URL`, Builder puede insertar el código de seguimiento en el HTML publicado.
+
+Los eventos de navegación se envían a Metrics API utilizando el identificador de proyecto correspondiente:
+
+- `landing`
+- `blog`
+
+La recepción y consulta de estadísticas son responsabilidad de Metrics API.
+
+## Publicación en GitHub
+
+La publicación remota utiliza la API de contenidos de GitHub para crear o actualizar archivos en el repositorio y rama configurados.
+
+Se necesita:
+- Un token de GitHub con permisos suficientes sobre el repositorio.
+- El repositorio correcto.
+- La rama de destino.
+- La configuración de GitHub Pages si se desea servir el contenido mediante esa plataforma.
+
+Si faltan las credenciales de publicación, el servicio devuelve un error en lugar de simular una publicación exitosa.
 
 ## Pruebas
 
+Ejecutar:
+
 ```bash
-pytest tests/test_builder_api.py -v
+pytest
 ```
+
+## Documentación
+
+Con el servicio en ejecución:
+
+- Swagger UI: http://localhost:8001/docs
+- ReDoc: http://localhost:8001/redoc
+
+## Consideraciones
+
+- Builder API no administra usuarios ni contenido editorial.
+- CMS Core es responsable de administrar el contenido.
+- Builder API se encarga de generar y publicar los archivos.
+- Metrics API procesa los eventos de navegación.
+- La publicación real depende de las credenciales y configuración del destino.
