@@ -8,10 +8,6 @@ class LandingBuildIn(BaseModel):
     sections: list[dict[str, Any]] = Field(..., min_length=1)
 
 
-class BlogBuildIn(BaseModel):
-    posts: list[dict[str, Any]] = Field(default_factory=list)
-
-
 class PreviewResponse(BaseModel):
     project: str
     html: str

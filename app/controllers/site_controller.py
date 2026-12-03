@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, Query
 
 from app.dependencies import get_site_service, verify_api_key
 from app.schemas.site import (
-    BlogBuildIn,
     LandingBuildIn,
     PreviewResponse,
     PublishResponse,
@@ -18,23 +17,22 @@ router = APIRouter(
 
 
 @router.post("/landing/preview", response_model=PreviewResponse)
-def preview_landing(body: LandingBuildIn, service: SiteService = Depends(get_site_service)):
-    return PreviewResponse(project="landing", html=service.preview_landing(body.sections))
+def preview_landing(
+    body: LandingBuildIn,
+    service: SiteService = Depends(get_site_service),
+):
+    return PreviewResponse(
+        project="landing",
+        html=service.preview_landing(body.sections),
+    )
 
 
 @router.post("/landing/publish", response_model=PublishResponse)
-def publish_landing(body: LandingBuildIn, service: SiteService = Depends(get_site_service)):
+def publish_landing(
+    body: LandingBuildIn,
+    service: SiteService = Depends(get_site_service),
+):
     return service.publish_landing(body.sections)
-
-
-@router.post("/blog/preview", response_model=PreviewResponse)
-def preview_blog(body: BlogBuildIn, service: SiteService = Depends(get_site_service)):
-    return PreviewResponse(project="blog", html=service.preview_blog(body.posts))
-
-
-@router.post("/blog/publish", response_model=PublishResponse)
-def publish_blog(body: BlogBuildIn, service: SiteService = Depends(get_site_service)):
-    return service.publish_blog(body.posts)
 
 
 @router.get("/history", response_model=list[SiteBuildRecord])
