@@ -1,3 +1,3 @@
-from app.models.site import Site, SiteStatus
+from app.models.site import SiteBuild
 
-__all__ = ["Site", "SiteStatus"]
+__all__ = ["SiteBuild"]

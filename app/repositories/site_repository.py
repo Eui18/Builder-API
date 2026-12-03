@@ -1,32 +1,19 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.site import Site, SiteStatus
+from app.models.site import SiteBuild
 
 
 class SiteRepository:
-    """Único lugar donde se habla con la base de datos."""
-
     def __init__(self, db: Session):
         self.db = db
 
-    def create(self, site: Site) -> Site:
-        self.db.add(site)
+    def create(self, build: SiteBuild) -> SiteBuild:
+        self.db.add(build)
         self.db.commit()
-        self.db.refresh(site)
-        return site
+        self.db.refresh(build)
+        return build
 
-    def get_by_id(self, site_id: str) -> Site | None:
-        return self.db.get(Site, site_id)
-
-    def list(self, skip: int, limit: int, status: SiteStatus | None = None) -> list[Site]:
-        query = select(Site).order_by(Site.created_at.desc())
-        if status is not None:
-            query = query.where(Site.status == status.value)
-        query = query.offset(skip).limit(limit)
-        return list(self.db.scalars(query).all())
-
-    def update(self, site: Site) -> Site:
-        self.db.commit()
-        self.db.refresh(site)
-        return site
+    def list_recent(self, limit: int = 20) -> list[SiteBuild]:
+        stmt = select(SiteBuild).order_by(SiteBuild.created_at.desc()).limit(limit)
+        return list(self.db.scalars(stmt).all())

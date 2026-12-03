@@ -1,43 +1,29 @@
 import uuid
 from datetime import datetime, timezone
-from enum import Enum
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text
+from sqlalchemy import DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
-
-
-class SiteStatus(str, Enum):
-    GENERATING = "generating"
-    COMPLETED = "completed"
-    FAILED = "failed"
 
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class Site(Base):
-    """Registro de un sitio estático generado por la Builder API."""
+class SiteBuild(Base):
+    """Registro de compilación y publicación de 'landing' o 'blog'."""
 
-    __tablename__ = "sites"
+    __tablename__ = "site_builds"
 
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
-    description: Mapped[str | None] = mapped_column(String(300), nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(20), nullable=False, default=SiteStatus.GENERATING.value, index=True
-    )
-    pages_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    output_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    files: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    project: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    target_file: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    deployed_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
-    )
-    generated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
     )

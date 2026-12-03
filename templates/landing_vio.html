@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Violeta | Estudiante de TI e Innovación Digital</title>
+{% if inline_css %}
+<style>{{ inline_css | safe }}</style>
+{% else %}
+<link rel="stylesheet" href="landing/styles/styles.css">
+{% endif %}
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav">
+    <a class="logo" href="#inicio">Violeta<span>.</span></a>
+    <nav class="menu">
+      <a href="index.html" data-seccion="inicio">Inicio</a>
+      <a href="landing/blog.html" target="_blank" rel="noopener">Blog</a>
+      <a href="landing/proyects.html" data-seccion="proyectos">Proyectos</a>
+      <a href="landing/contact.html" data-seccion="contacto">Contacto</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  {% for sec in sections %}
+    {% if sec.section_type == "presentacion" %}
+    <div id="inicio">
+      <section class="container hero">
+        <div class="hero-texto">
+          {% if sec.subtitle %}<span class="etiqueta">{{ sec.subtitle }}</span>{% endif %}
+          <h1>{{ sec.title }}</h1>
+          {% if sec.content.destacado %}<p class="destacado">{{ sec.content.destacado }}</p>{% endif %}
+          {% if sec.content.descripcion %}<p class="descripcion">{{ sec.content.descripcion }}</p>{% endif %}
+          <div class="botones">
+            <a class="btn btn-principal" href="#proyectos">{{ sec.content.cta_principal or "Ver proyectos" }}</a>
+            <a class="btn btn-secundario" href="#contacto">{{ sec.content.cta_secundario or "Contactarme" }}</a>
+          </div>
+        </div>
+        <div class="hero-visual">
+          {% if sec.content.image_url %}
+          <img src="{{ sec.content.image_url }}" alt="{{ sec.title }}" style="max-width:100%;border-radius:16px;" />
+          {% else %}
+          <div class="snippet">
+            <p class="snippet-archivo">Hola.java</p>
+            <pre>String nombre = "Violeta";
+String estado = "aprendiendo";
+System.out.println("Hola, " + nombre);</pre>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    {% elif sec.section_type in ("objetivos", "servicios", "testimonios") %}
+    <section class="container seccion">
+      <h2 class="titulo">{{ sec.title }}</h2>
+      {% if sec.subtitle %}<p class="intro">{{ sec.subtitle }}</p>{% endif %}
+      <div class="grid grid-3">
+        {% for item in sec.content.get("items", []) %}
+        <article class="card">
+          <span class="numero">{{ loop.index }}</span>
+          <h3>{{ item.titulo }}</h3>
+          <p>{{ item.descripcion }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% elif sec.section_type == "como_trabajo" %}
+    <section class="container seccion">
+      <div class="banda">
+        <h2 class="titulo">{{ sec.title }}</h2>
+        {% if sec.content.descripcion %}<p>{{ sec.content.descripcion }}</p>{% endif %}
+        <div class="pasos">
+          {% for chip in sec.content.get("chips", []) %}
+          <span>{{ chip }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    {% elif sec.section_type == "tecnologias" %}
+    <section class="container seccion">
+      <h2 class="titulo">{{ sec.title }}</h2>
+      <div class="chips">
+        {% for chip in sec.content.get("chips", []) %}
+        <span>{{ chip }}</span>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% elif sec.section_type == "proyectos" %}
+    <section id="proyectos" class="container seccion">
+      <h2 class="titulo titulo-corto">{{ sec.title }}</h2>
+      {% if sec.subtitle %}<p class="intro">{{ sec.subtitle }}</p>{% endif %}
+      <div class="grid grid-2">
+        {% for item in sec.content.get("items", []) %}
+        <article class="card proyecto">
+          {% if item.tipo %}<span class="tipo">{{ item.tipo }}</span>{% endif %}
+          <h3>{{ item.titulo }}</h3>
+          <p>{{ item.descripcion }}</p>
+          {% if item.chips %}
+          <div class="chips chips-chicos">
+            {% for chip in item.chips %}
+            <span>{{ chip }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% elif sec.section_type == "contacto" %}
+    <section id="contacto" class="container seccion">
+      <h2 class="titulo titulo-corto">{{ sec.title }}</h2>
+      {% if sec.subtitle %}<p class="intro">{{ sec.subtitle }}</p>{% endif %}
+      <div class="grid grid-3">
+        {% for item in sec.content.get("items", []) %}
+        <a class="card enlace-card" href="{{ item.href or '#' }}" {% if item.href and item.href.startswith('http') %}target="_blank" rel="noopener"{% endif %}>
+          {% if item.tipo %}<span class="tipo">{{ item.tipo }}</span>{% endif %}
+          <h3>{{ item.titulo }}</h3>
+        </a>
+        {% endfor %}
+      </div>
+      {% if sec.content.cierre %}<p class="cierre">{{ sec.content.cierre }}</p>{% endif %}
+    </section>
+    {% endif %}
+  {% endfor %}
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>Violeta López · Estudiante de Ingeniería en TI e Innovación Digital</p>
+  </div>
+</footer>
+
+{% if not inline_css %}<script src="landing/scripts/script.js"></script>{% endif %}
+{{ tracking_snippet | safe }}
+</body>
+</html>

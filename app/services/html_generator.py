@@ -1,98 +1,77 @@
-import html
-import re
-import shutil
-from datetime import datetime, timezone
+import json
+from pathlib import Path
 
-from jinja2 import Template, TemplateError, TemplateSyntaxError
-from jinja2.sandbox import SandboxedEnvironment
-from markupsafe import Markup
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.config import settings
-from app.exceptions import GenerationError, InvalidTemplateError
+from app.exceptions import GenerationError
 
-DEFAULT_TEMPLATE_FILE = settings.TEMPLATES_DIR / "default.html"
+_env = Environment(
+    loader=FileSystemLoader(str(settings.TEMPLATES_DIR)),
+    autoescape=select_autoescape(["html"]),
+)
 
-_env = SandboxedEnvironment(autoescape=True)
 
-
-def load_default_template() -> str:
+def _read_inline_css() -> str:
+    css_file = settings.TEMPLATES_DIR / "landing_vio.css"
     try:
-        return DEFAULT_TEMPLATE_FILE.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise GenerationError(
-            f"No se pudo leer la plantilla por defecto: {DEFAULT_TEMPLATE_FILE}"
-        ) from exc
+        return css_file.read_text(encoding="utf-8")
+    except OSError:
+        return ""
 
 
-def compile_template(template_html: str | None) -> Template:
-    """Compila la plantilla recibida (o la de por defecto) y valida su sintaxis."""
-    source = (template_html or "").strip() or load_default_template()
+def _build_metrics_snippet(project_id: str, page_path: str) -> str:
+    if not settings.METRICS_INGEST_URL:
+        return ""
+    payload = json.dumps(
+        {
+            "site_id": project_id,
+            "page_path": page_path,
+            "event_type": "page_view",
+        }
+    )
+    endpoint = json.dumps(settings.METRICS_INGEST_URL)
+    return (
+        "<script>(function(){"
+        f"var url={endpoint},body={payload};"
+        "try{if(navigator.sendBeacon){"
+        "navigator.sendBeacon(url,new Blob([body],{type:'application/json'}));return;}"
+        "fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true});"
+        "}catch(e){}"
+        "})();</script>"
+    )
+
+
+def render_landing_html(sections: list[dict], inline_css: bool = False) -> str:
     try:
-        return _env.from_string(source)
-    except TemplateSyntaxError as exc:
-        raise InvalidTemplateError(
-            f"La plantilla tiene un error de sintaxis (línea {exc.lineno}): {exc.message}"
-        ) from exc
+        template = _env.get_template("landing_vio.html")
+        ordered = sorted(sections, key=lambda s: s.get("order_index", 0))
+        return template.render(
+            sections=ordered,
+            inline_css=_read_inline_css() if inline_css else "",
+            tracking_snippet="" if inline_css else _build_metrics_snippet("landing", "/"),
+        )
+    except Exception as exc:
+        raise GenerationError(f"No se pudo renderizar la landing: {exc}") from exc
 
 
-def text_to_html(text: str) -> Markup:
-    """Convierte texto plano en párrafos HTML escapando cualquier etiqueta."""
-    text = text.replace("\r\n", "\n")
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-    parts = []
-    for paragraph in paragraphs:
-        safe = html.escape(paragraph).replace("\n", "<br>\n")
-        parts.append(f"<p>{safe}</p>")
-    return Markup("\n".join(parts))
-
-
-def generate_site(
-    site_id: str,
-    site_name: str,
-    description: str | None,
-    pages: list[dict],
-    template: Template,
-) -> tuple[str, list[str]]:
-    """
-    Genera un archivo HTML por página dentro de OUTPUT_DIR/<site_id>/.
-    Devuelve (ruta de la carpeta, lista de archivos generados).
-    """
-    pages = sorted(pages, key=lambda page: page["slug"] != "index")
-
-    site_dir = settings.OUTPUT_DIR / site_id
-    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-
-    navigation = [
-        {"title": page["title"], "slug": page["slug"], "filename": f"{page['slug']}.html"}
-        for page in pages
-    ]
-    site_context = {"name": site_name, "description": description}
-
+def render_blog_html(posts: list[dict], inline_css: bool = False) -> str:
     try:
-        site_dir.mkdir(parents=True, exist_ok=False)
-    except OSError as exc:
-        raise GenerationError(f"No se pudo crear la carpeta de salida: {exc}") from exc
+        template = _env.get_template("blog_vio.html")
+        return template.render(
+            posts=posts,
+            inline_css=_read_inline_css() if inline_css else "",
+            tracking_snippet="" if inline_css else _build_metrics_snippet("blog", "/blog"),
+        )
+    except Exception as exc:
+        raise GenerationError(f"No se pudo renderizar el blog: {exc}") from exc
 
-    try:
-        for page in pages:
-            page_context = {
-                "title": page["title"],
-                "slug": page["slug"],
-                "content_html": text_to_html(page["content"]),
-            }
-            rendered = template.render(
-                site=site_context,
-                page=page_context,
-                pages=navigation,
-                generated_at=generated_at,
-            )
-            (site_dir / f"{page['slug']}.html").write_text(rendered, encoding="utf-8")
-    except TemplateError as exc:
-        shutil.rmtree(site_dir, ignore_errors=True)
-        raise InvalidTemplateError(f"Error al renderizar la plantilla: {exc}") from exc
-    except OSError as exc:
-        shutil.rmtree(site_dir, ignore_errors=True)
-        raise GenerationError(f"No se pudieron escribir los archivos: {exc}") from exc
 
-    files = [item["filename"] for item in navigation]
-    return str(site_dir), files
+def write_local_artifact(relative_path: str, html_content: str) -> Path:
+    base_dir = settings.OUTPUT_DIR / "landing-Vio"
+    target = (base_dir / relative_path).resolve()
+    if not target.is_relative_to(base_dir.resolve()):
+        raise GenerationError("Ruta de salida inválida")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html_content, encoding="utf-8")
+    return target
